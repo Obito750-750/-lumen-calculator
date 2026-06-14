@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lumen — Scientific Calculator</title>
+<style>/* ============================================================
+   LUMEN — Scientific Calculator styles
+   Premium glassmorphism, 3D tilt, neon glow accents
+   ============================================================ */
+
+:root{
+  --bg-1:#0b0a16;
+  --bg-2:#1b1340;
+  --bg-3:#3a1f63;
+
+  --glass:rgba(255,255,255,0.06);
+  --glass-strong:rgba(255,255,255,0.10);
+  --glass-border:rgba(255,255,255,0.18);
+
+  --text-main:#f4f1ff;
+  --text-dim:#a9a3c9;
+
+  --accent:#9d7cff;     /* violet */
+  --accent-2:#5ee0d6;   /* teal */
+  --op:#ffb86b;         /* amber */
+  --danger:#ff8a8a;     /* soft red for clear/back */
+
+  --font-display:"Sora","Segoe UI",sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+
+*{box-sizing:border-box;}
+
+html,body{height:100%;margin:0;}
+
+body{
+  min-height:100vh;
+  font-family:var(--font-display);
+  background:linear-gradient(160deg, var(--bg-1) 0%, var(--bg-2) 55%, var(--bg-3) 100%);
+  color:var(--text-main);
+  overflow:hidden;
+}
+
+/* ====== BACKGROUND CANVAS ====== */
+#bg-canvas{
+  position:fixed;
+  inset:0;
+  width:100%;
+  height:100%;
+  z-index:0;
+  display:block;
+}
+
+/* ====== SCENE / STAGE ====== */
+.scene{
+  position:relative;
+  z-index:1;
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:24px;
+  perspective:1400px;
+}
+
+/* ====== CALCULATOR SHELL ====== */
+.calc{
+  position:relative;
+  display:flex;
+  width:min(92vw, 760px);
+  border-radius:28px;
+  background:var(--glass);
+  border:1px solid var(--glass-border);
+  backdrop-filter:blur(20px) saturate(160%);
+  -webkit-backdrop-filter:blur(20px) saturate(160%);
+  box-shadow:
+    0 30px 60px -20px rgba(0,0,0,0.6),
+    0 0 0 1px rgba(255,255,255,0.04) inset,
+    0 1px 0 rgba(255,255,255,0.25) inset;
+  transform-style:preserve-3d;
+  transform:rotateX(0deg) rotateY(0deg);
+  transition:box-shadow 0.4s ease;
+  overflow:hidden;
+  will-change:transform;
+}
+
+.calc:hover{
+  box-shadow:
+    0 40px 80px -20px rgba(0,0,0,0.65),
+    0 0 40px -5px rgba(157,124,255,0.35),
+    0 0 0 1px rgba(255,255,255,0.05) inset,
+    0 1px 0 rgba(255,255,255,0.3) inset;
+}
+
+/* ====== HISTORY DRAWER ====== */
+.history{
+  width:0;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  background:rgba(0,0,0,0.18);
+  border-right:1px solid transparent;
+  transition:width 0.35s cubic-bezier(.4,0,.2,1), border-color 0.35s ease, padding 0.35s ease;
+  white-space:nowrap;
+}
+
+.calc.history-open .history{
+  width:220px;
+  border-right:1px solid var(--glass-border);
+  padding:20px 14px;
+}
+
+.history__head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  font-size:12px;
+  letter-spacing:0.12em;
+  text-transform:uppercase;
+  color:var(--text-dim);
+  margin-bottom:12px;
+  opacity:0;
+  transition:opacity 0.3s ease 0.1s;
+}
+.calc.history-open .history__head{opacity:1;}
+
+.history__clear{
+  background:none;
+  border:none;
+  color:var(--accent-2);
+  font-size:11px;
+  letter-spacing:0.08em;
+  text-transform:uppercase;
+  cursor:pointer;
+  padding:2px 6px;
+  border-radius:6px;
+  transition:background 0.2s ease, color 0.2s ease;
+  font-family:inherit;
+}
+.history__clear:hover{
+  background:rgba(94,224,214,0.12);
+  color:#fff;
+}
+
+.history__list{
+  list-style:none;
+  margin:0;
+  padding:0;
+  overflow-y:auto;
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  opacity:0;
+  transition:opacity 0.3s ease 0.1s;
+}
+.calc.history-open .history__list{opacity:1;}
+
+.history__list::-webkit-scrollbar{width:5px;}
+.history__list::-webkit-scrollbar-thumb{
+  background:rgba(255,255,255,0.15);
+  border-radius:4px;
+}
+
+.history__item{
+  font-family:var(--font-mono);
+  font-size:12.5px;
+  padding:8px 10px;
+  border-radius:10px;
+  background:rgba(255,255,255,0.04);
+  border:1px solid rgba(255,255,255,0.06);
+  cursor:pointer;
+  transition:background 0.2s ease, transform 0.15s ease;
+}
+.history__item:hover{
+  background:rgba(255,255,255,0.09);
+  transform:translateX(2px);
+}
+.history__item .h-expr{
+  display:block;
+  color:var(--text-dim);
+  font-size:11px;
+  margin-bottom:3px;
+  white-space:normal;
+  word-break:break-all;
+}
+.history__item .h-res{
+  display:block;
+  color:var(--text-main);
+  font-weight:600;
+}
+
+.history__empty{
+  font-size:12px;
+  color:var(--text-dim);
+  text-align:center;
+  margin-top:30px;
+  opacity:0;
+  transition:opacity 0.3s ease 0.1s;
+}
+.calc.history-open .history__empty.is-visible{opacity:1;}
+
+/* ====== MAIN PANEL ====== */
+.calc__main{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  padding:24px;
+  min-width:0;
+}
+
+/* ====== DISPLAY ====== */
+.display{
+  display:flex;
+  align-items:flex-end;
+  gap:10px;
+  padding:22px 18px 26px;
+  border-radius:18px;
+  background:linear-gradient(160deg, rgba(255,255,255,0.07), rgba(255,255,255,0.02));
+  border:1px solid var(--glass-border);
+  margin-bottom:18px;
+  position:relative;
+  box-shadow:0 1px 0 rgba(255,255,255,0.15) inset, 0 12px 30px -18px rgba(0,0,0,0.6);
+}
+
+.display__toggle{
+  background:rgba(255,255,255,0.06);
+  border:1px solid var(--glass-border);
+  color:var(--text-dim);
+  width:34px;
+  height:34px;
+  border-radius:10px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  flex-shrink:0;
+  transition:color 0.2s ease, background 0.2s ease, transform 0.15s ease;
+}
+.display__toggle:hover{
+  color:var(--accent-2);
+  background:rgba(94,224,214,0.12);
+}
+.display__toggle:active{transform:scale(0.92);}
+
+.display__readout{
+  flex:1;
+  text-align:right;
+  min-width:0;
+}
+
+.display__expression{
+  font-family:var(--font-mono);
+  font-size:14px;
+  color:var(--text-dim);
+  min-height:18px;
+  letter-spacing:0.02em;
+  overflow-x:auto;
+  white-space:nowrap;
+}
+
+.display__result{
+  font-family:var(--font-mono);
+  font-size:clamp(32px, 8vw, 52px);
+  font-weight:600;
+  letter-spacing:0.01em;
+  margin-top:6px;
+  color:#fff;
+  text-shadow:0 0 18px rgba(157,124,255,0.45), 0 0 40px rgba(94,224,214,0.15);
+  overflow-x:auto;
+  white-space:nowrap;
+  line-height:1.1;
+  transform:scale(1);
+  transition:transform 0.18s ease;
+}
+
+.display__result.is-pulsing{
+  animation:resultPulse 0.32s ease;
+}
+
+@keyframes resultPulse{
+  0%{transform:scale(1);}
+  40%{transform:scale(1.06);}
+  100%{transform:scale(1);}
+}
+
+.display__mem{
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:0.1em;
+  color:var(--accent-2);
+  padding:6px 9px;
+  border-radius:8px;
+  background:rgba(94,224,214,0.12);
+  border:1px solid rgba(94,224,214,0.25);
+  opacity:0;
+  transition:opacity 0.25s ease;
+  flex-shrink:0;
+  text-shadow:0 0 10px rgba(94,224,214,0.6);
+}
+.display__mem.active{
+  opacity:1;
+  animation:memPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes memPulse{
+  0%,100%{opacity:1;}
+  50%{opacity:0.45;}
+}
+
+/* ====== KEYPAD ====== */
+.keypad{
+  display:grid;
+  grid-template-columns:repeat(5, 1fr);
+  grid-auto-rows:minmax(48px, 1fr);
+  gap:10px;
+  flex:1;
+}
+
+/* ====== KEYS ====== */
+.key{
+  position:relative;
+  overflow:hidden;
+  border:1px solid var(--glass-border);
+  border-radius:14px;
+  background:var(--glass-strong);
+  color:var(--text-main);
+  font-family:var(--font-display);
+  font-size:16px;
+  font-weight:500;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  transform-style:preserve-3d;
+  transform:translateZ(0) scale(1);
+  box-shadow:
+    0 1px 0 rgba(255,255,255,0.18) inset,
+    0 6px 14px -8px rgba(0,0,0,0.6);
+  transition:
+    transform 0.1s ease,
+    box-shadow 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+  -webkit-tap-highlight-color:transparent;
+  user-select:none;
+  opacity:0;
+  animation:keyPopIn 0.42s ease forwards;
+  animation-delay:calc(var(--key-index, 0) * 14ms);
+}
+
+@keyframes keyPopIn{
+  from{opacity:0; transform:translateY(8px) scale(0.9);}
+  to{opacity:1; transform:translateY(0) scale(1);}
+}
+
+.key:hover{
+  background:rgba(255,255,255,0.14);
+  border-color:rgba(255,255,255,0.28);
+  transform:translateZ(6px) scale(1.035);
+}
+
+.key:active,
+.key.is-pressed{
+  transform:translateZ(-6px) scale(0.96) !important;
+  box-shadow:
+    0 1px 0 rgba(255,255,255,0.1) inset,
+    0 2px 6px -2px rgba(0,0,0,0.7) !important;
+}
+
+/* number keys */
+.key--num{
+  background:rgba(255,255,255,0.07);
+  font-size:18px;
+  font-weight:600;
+}
+.key--num:hover{
+  box-shadow:0 0 0 1px rgba(255,255,255,0.25), 0 8px 20px -8px rgba(255,255,255,0.18);
+}
+
+/* operator keys */
+.key--op{
+  color:var(--op);
+  font-weight:600;
+}
+.key--op:hover{
+  box-shadow:0 0 0 1px rgba(255,184,107,0.4), 0 8px 20px -6px rgba(255,184,107,0.45);
+  color:#ffd2a6;
+}
+
+/* lighter operator-ish keys (parens, %, ^) */
+.key--op-light{
+  color:var(--op);
+  font-size:13px;
+  font-weight:600;
+  background:rgba(255,184,107,0.05);
+}
+.key--op-light:hover{
+  box-shadow:0 0 0 1px rgba(255,184,107,0.35), 0 8px 20px -6px rgba(255,184,107,0.4);
+  color:#ffd2a6;
+}
+
+/* function keys (sci) */
+.key--fn{
+  font-size:13px;
+  color:var(--text-dim);
+  background:rgba(255,255,255,0.03);
+}
+.key--fn:hover{
+  color:var(--accent-2);
+  box-shadow:0 0 0 1px rgba(94,224,214,0.3), 0 8px 20px -6px rgba(94,224,214,0.35);
+}
+
+/* danger keys (clear / backspace) */
+.key--danger{
+  font-size:14px;
+  color:var(--danger);
+  background:rgba(255,138,138,0.06);
+}
+.key--danger:hover{
+  box-shadow:0 0 0 1px rgba(255,138,138,0.35), 0 8px 20px -6px rgba(255,138,138,0.35);
+}
+
+/* memory keys */
+.key--mem{
+  font-size:12px;
+  letter-spacing:0.04em;
+  color:var(--accent);
+  background:rgba(157,124,255,0.06);
+}
+.key--mem:hover{
+  box-shadow:0 0 0 1px rgba(157,124,255,0.35), 0 8px 20px -6px rgba(157,124,255,0.4);
+}
+.key--mem[aria-disabled="true"]{
+  opacity:0.35 !important;
+  cursor:default;
+}
+.key--mem[aria-disabled="true"]:hover{
+  box-shadow:none;
+  background:rgba(157,124,255,0.06);
+  transform:translateZ(0) scale(1) !important;
+}
+
+/* equals key — signature element */
+.key--equals{
+  grid-row:span 2;
+  background:linear-gradient(135deg, var(--accent), var(--accent-2));
+  color:#0b0a16;
+  font-weight:700;
+  font-size:24px;
+  border:none;
+  box-shadow:
+    0 1px 0 rgba(255,255,255,0.4) inset,
+    0 10px 26px -10px rgba(157,124,255,0.7),
+    0 0 30px -8px rgba(94,224,214,0.6);
+}
+.key--equals:hover{
+  filter:brightness(1.1);
+  transform:translateZ(10px) scale(1.04);
+  box-shadow:
+    0 1px 0 rgba(255,255,255,0.5) inset,
+    0 16px 36px -10px rgba(157,124,255,0.85),
+    0 0 46px -6px rgba(94,224,214,0.75);
+}
+.key--equals:active,
+.key--equals.is-pressed{
+  transform:translateZ(-6px) scale(0.96) !important;
+  filter:brightness(0.95);
+}
+
+/* spans */
+.key--span2{grid-column:span 2;}
+.key--span3{grid-column:span 3;}
+
+/* ====== RIPPLE EFFECT ====== */
+.ripple{
+  position:absolute;
+  border-radius:50%;
+  background:rgba(255,255,255,0.45);
+  transform:scale(0);
+  pointer-events:none;
+  animation:rippleExpand 0.55s ease-out forwards;
+}
+
+@keyframes rippleExpand{
+  to{transform:scale(2.6); opacity:0;}
+}
+
+/* ====== RESPONSIVE ====== */
+@media (max-width:640px){
+  .calc{
+    width:96vw;
+    border-radius:22px;
+  }
+  .calc__main{padding:16px;}
+  .keypad{gap:8px;}
+  .key{font-size:14px; border-radius:12px;}
+  .key--num{font-size:16px;}
+  .display__result{font-size:clamp(28px, 10vw, 40px);}
+  .calc.history-open .history{width:150px;}
+}
+
+/* ====== REDUCED MOTION ====== */
+@media (prefers-reduced-motion: reduce){
+  .calc{transition:none; transform:none !important;}
+  .key{
+    transition:background 0.1s ease, color 0.1s ease;
+    animation:none;
+    opacity:1;
+  }
+  .key:hover, .key:active, .key.is-pressed, .key--equals:hover, .key--equals.is-pressed{
+    transform:none !important;
+  }
+  .display__result.is-pulsing{animation:none;}
+  .display__mem.active{animation:none;}
+  .ripple{display:none;}
+}
+
+/* ====== FOCUS VISIBILITY ====== */
+.key:focus-visible,
+.display__toggle:focus-visible,
+.history__clear:focus-visible{
+  outline:2px solid var(--accent-2);
+  outline-offset:2px;
+}
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+<main class="scene">
+  <div class="calc" id="calc">
+
+    <!-- History drawer -->
+    <aside class="history" id="history" aria-label="Calculation history">
+      <div class="history__head">
+        <span>History</span>
+        <button class="history__clear" id="clearHistory" type="button">Clear</button>
+      </div>
+      <ul class="history__list" id="historyList"></ul>
+      <p class="history__empty" id="historyEmpty">No calculations yet</p>
+    </aside>
+
+    <div class="calc__main">
+
+      <!-- Display -->
+      <header class="display">
+        <button class="display__toggle" id="historyToggle" type="button" aria-label="Toggle history panel">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M3 12h18M3 6h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+          </svg>
+        </button>
+        <div class="display__readout">
+          <div class="display__expression" id="expression">&nbsp;</div>
+          <div class="display__result" id="result">0</div>
+        </div>
+        <div class="display__mem" id="memIndicator" aria-label="Memory active">M</div>
+      </header>
+
+      <!-- Keypad -->
+      <div class="keypad" id="keypad">
+
+        <button class="key key--fn" data-action="2nd" type="button">2nd</button>
+        <button class="key key--fn" data-action="degrad" id="degradKey" type="button">Rad</button>
+        <button class="key key--fn" data-fn="fact" type="button">x!</button>
+        <button class="key key--danger" data-action="clear" type="button">C</button>
+        <button class="key key--danger" data-action="back" type="button" aria-label="Backspace">⌫</button>
+
+        <button class="key key--fn" data-fn="sin" id="sinKey" type="button">sin</button>
+        <button class="key key--fn" data-fn="cos" id="cosKey" type="button">cos</button>
+        <button class="key key--fn" data-fn="tan" id="tanKey" type="button">tan</button>
+        <button class="key key--op-light" data-op="(" type="button">(</button>
+        <button class="key key--op-light" data-op=")" type="button">)</button>
+
+        <button class="key key--fn" data-fn="ln" type="button">ln</button>
+        <button class="key key--fn" data-fn="log" type="button">log</button>
+        <button class="key key--fn" data-fn="sqrt" type="button">√</button>
+        <button class="key key--op-light" data-op="^" type="button">x^y</button>
+        <button class="key key--fn" data-action="pi" type="button">π</button>
+
+        <button class="key key--mem" data-action="mc" id="mcKey" type="button">MC</button>
+        <button class="key key--mem" data-action="mr" id="mrKey" type="button">MR</button>
+        <button class="key key--mem" data-action="mplus" type="button">M+</button>
+        <button class="key key--mem" data-action="mminus" type="button">M−</button>
+        <button class="key key--op-light" data-op="%" type="button">%</button>
+
+        <button class="key key--num" data-num="7" type="button">7</button>
+        <button class="key key--num" data-num="8" type="button">8</button>
+        <button class="key key--num" data-num="9" type="button">9</button>
+        <button class="key key--op" data-op="/" type="button">÷</button>
+        <button class="key key--op" data-op="*" type="button">×</button>
+
+        <button class="key key--num" data-num="4" type="button">4</button>
+        <button class="key key--num" data-num="5" type="button">5</button>
+        <button class="key key--num" data-num="6" type="button">6</button>
+        <button class="key key--op" data-op="-" type="button">−</button>
+        <button class="key key--op" data-op="+" type="button">+</button>
+
+        <button class="key key--num" data-num="1" type="button">1</button>
+        <button class="key key--num" data-num="2" type="button">2</button>
+        <button class="key key--num" data-num="3" type="button">3</button>
+        <button class="key key--num" data-action="sign" type="button">±</button>
+        <button class="key key--equals" data-action="equals" type="button" aria-label="Equals">=</button>
+
+        <button class="key key--num key--span2" data-num="0" type="button">0</button>
+        <button class="key key--num key--span3" data-num="." type="button">.</button>
+
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>/* ============================================================
+   LUMEN — Scientific Calculator engine
+   ============================================================ */
+
+(() => {
+  'use strict';
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- STATE ---------- */
+  const state = {
+    expression: '',
+    result: '0',
+    memory: 0,
+    hasMemory: false,
+    isRad: true,
+    lastWasEquals: false,
+    history: [],
+    secondaryActive: false,
+  };
+
+  /* ---------- DOM ---------- */
+  const els = {
+    expression: document.getElementById('expression'),
+    result: document.getElementById('result'),
+    keypad: document.getElementById('keypad'),
+    calc: document.getElementById('calc'),
+    historyToggle: document.getElementById('historyToggle'),
+    historyList: document.getElementById('historyList'),
+    historyEmpty: document.getElementById('historyEmpty'),
+    clearHistory: document.getElementById('clearHistory'),
+    memIndicator: document.getElementById('memIndicator'),
+    degradKey: document.getElementById('degradKey'),
+    mcKey: document.getElementById('mcKey'),
+    mrKey: document.getElementById('mrKey'),
+  };
+
+  // Stagger key entrance animation
+  document.querySelectorAll('.key').forEach((btn, i) => {
+    btn.style.setProperty('--key-index', i);
+  });
+
+  /* ============================================================
+     AUDIO ENGINE — synthesized click tones via Web Audio API
+     ============================================================ */
+  const Audio_ = (() => {
+    let ctx = null;
+    function ensureCtx(){
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    }
+
+    function click(type = 'default'){
+      try{
+        const c = ensureCtx();
+        if (!c) return;
+        const now = c.currentTime;
+
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+
+        let freq = 520, dur = 0.07, wave = 'sine', peak = 0.05;
+
+        switch(type){
+          case 'num':
+            freq = 660; dur = 0.055; wave = 'sine'; peak = 0.05;
+            break;
+          case 'op':
+            freq = 420; dur = 0.08; wave = 'triangle'; peak = 0.06;
+            break;
+          case 'fn':
+            freq = 880; dur = 0.06; wave = 'sine'; peak = 0.045;
+            break;
+          case 'equals':
+            freq = 300; dur = 0.16; wave = 'sawtooth'; peak = 0.07;
+            break;
+          case 'clear':
+            freq = 200; dur = 0.12; wave = 'square'; peak = 0.05;
+            break;
+          default:
+            freq = 520; dur = 0.07; wave = 'sine'; peak = 0.05;
+        }
+
+        osc.type = wave;
+        osc.frequency.setValueAtTime(freq, now);
+        if (type === 'equals') {
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.8, now + dur);
+        } else {
+          osc.frequency.exponentialRampToValueAtTime(freq * 0.85, now + dur);
+        }
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(peak, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        osc.connect(gain);
+        gain.connect(c.destination);
+
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }catch(e){ /* audio unavailable — fail silently */ }
+    }
+
+    return { click };
+  })();
+
+  /* ============================================================
+     MATH ENGINE
+     ============================================================ */
+  function toEvaluable(expr){
+    let e = expr;
+
+    e = e.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
+    e = e.replace(/π/g, `(${Math.PI})`);
+    e = e.replace(/\^/g, '**');
+    e = e.replace(/(\d+(\.\d+)?)%/g, '($1/100)');
+
+    ['sin','cos','tan','asin','acos','atan','ln','log','sqrt'].forEach(name => {
+      const re = new RegExp(`${name}\\(`, 'g');
+      e = e.replace(re, `__${name}__(`);
+    });
+
+    return e;
+  }
+
+  function buildScope(){
+    const toRad = (x) => state.isRad ? x : (x * Math.PI / 180);
+    const toDeg = (x) => state.isRad ? x : (x * 180 / Math.PI);
+
+    return {
+      __sin__: (x) => Math.sin(toRad(x)),
+      __cos__: (x) => Math.cos(toRad(x)),
+      __tan__: (x) => Math.tan(toRad(x)),
+      __asin__: (x) => toDeg(Math.asin(x)),
+      __acos__: (x) => toDeg(Math.acos(x)),
+      __atan__: (x) => toDeg(Math.atan(x)),
+      __ln__: (x) => Math.log(x),
+      __log__: (x) => Math.log10(x),
+      __sqrt__: (x) => Math.sqrt(x),
+    };
+  }
+
+  function gamma(z){
+    const g = 7;
+    const c = [
+      0.99999999999980993, 676.5203681218851, -1259.1392167224028,
+      771.32342877765313, -176.61502916214059, 12.507343278686905,
+      -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7
+    ];
+    if (z < 0.5) return Math.PI / (Math.sin(Math.PI * z) * gamma(1 - z));
+    z -= 1;
+    let x = c[0];
+    const t = z + g + 0.5;
+    for (let i = 1; i < g + 2; i++) x += c[i] / (z + i);
+    return Math.sqrt(2 * Math.PI) * Math.pow(t, z + 0.5) * Math.exp(-t) * x;
+  }
+
+  function factorial(n){
+    if (n < 0) return NaN;
+    if (Math.floor(n) !== n) return gamma(n + 1);
+    let result = 1;
+    for (let i = 2; i <= n; i++) result *= i;
+    return result;
+  }
+
+  function evalSafe(jsExpr, scope){
+    const allowed = /^[0-9+\-*/().,\s%eE_a-zA-Z]*$/;
+    if (!allowed.test(jsExpr)) throw new Error('Invalid expression');
+    const argNames = Object.keys(scope);
+    const argValues = Object.values(scope);
+    const fn = new Function(...argNames, `"use strict"; return (${jsExpr});`);
+    const out = fn(...argValues);
+    if (typeof out !== 'number' || !isFinite(out)) {
+      throw new Error(Number.isNaN(out) ? 'Math error' : 'Overflow');
+    }
+    return out;
+  }
+
+  function evaluate(expr){
+    if (!expr || !expr.trim()) return 0;
+
+    let working = expr;
+    let safety = 0;
+
+    // Resolve factorials from innermost outward
+    while (working.includes('!') && safety < 50) {
+      safety++;
+      const m = working.match(/(\d+(\.\d+)?|\([^()]*\))!/);
+      if (!m) break;
+      const inner = m[1];
+      const exprInner = toEvaluable(inner.startsWith('(') ? inner.slice(1, -1) : inner);
+      const val = evalSafe(exprInner, buildScope());
+      const replacement = `(${factorial(val)})`;
+      working = working.slice(0, m.index) + replacement + working.slice(m.index + m[0].length);
+    }
+
+    const evaluable = toEvaluable(working);
+    return evalSafe(evaluable, buildScope());
+  }
+
+  /* ============================================================
+     FORMATTING
+     ============================================================ */
+  function formatNumber(n){
+    if (n === 0) return '0';
+    if (!isFinite(n)) return 'Error';
+
+    const abs = Math.abs(n);
+
+    if (abs !== 0 && (abs < 1e-9 || abs > 1e15)) {
+      return n.toExponential(6).replace(/e([+-])(\d+)/, 'e$1$2');
+    }
+
+    let str = parseFloat(n.toPrecision(12)).toString();
+    if (str.includes('e')) return str;
+
+    const [intPart, decPart] = str.split('.');
+    return decPart ? `${intPart}.${decPart}` : intPart;
+  }
+
+  /* ============================================================
+     RENDER
+     ============================================================ */
+  function render(opts = {}){
+    els.expression.textContent = state.expression || '\u00A0';
+
+    if (opts.pulse && !reducedMotion) {
+      els.result.classList.remove('is-pulsing');
+      // restart animation
+      void els.result.offsetWidth;
+      els.result.classList.add('is-pulsing');
+    }
+    els.result.textContent = state.result;
+
+    els.memIndicator.classList.toggle('active', state.hasMemory);
+
+    if (els.degradKey) {
+      els.degradKey.textContent = state.isRad ? 'Rad' : 'Deg';
+    }
+
+    [els.mrKey, els.mcKey].forEach(btn => {
+      if (!btn) return;
+      btn.setAttribute('aria-disabled', state.hasMemory ? 'false' : 'true');
+    });
+  }
+
+  /* ============================================================
+     HISTORY
+     ============================================================ */
+  function addHistory(expr, result){
+    state.history.unshift({ expr, result });
+    if (state.history.length > 50) state.history.pop();
+    renderHistory();
+  }
+
+  function renderHistory(){
+    els.historyList.innerHTML = '';
+    state.history.forEach((item) => {
+      const li = document.createElement('li');
+      li.className = 'history__item';
+      li.setAttribute('role', 'button');
+      li.setAttribute('tabindex', '0');
+
+      const exprSpan = document.createElement('span');
+      exprSpan.className = 'h-expr';
+      exprSpan.textContent = item.expr;
+
+      const resSpan = document.createElement('span');
+      resSpan.className = 'h-res';
+      resSpan.textContent = '= ' + item.result;
+
+      li.appendChild(exprSpan);
+      li.appendChild(resSpan);
+
+      const reuse = () => {
+        state.expression = item.result;
+        state.result = item.result;
+        state.lastWasEquals = true;
+        render();
+      };
+      li.addEventListener('click', reuse);
+      li.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); reuse(); }
+      });
+
+      els.historyList.appendChild(li);
+    });
+
+    const hasItems = state.history.length > 0;
+    els.historyEmpty.classList.toggle('is-visible', !hasItems);
+    els.historyEmpty.style.display = hasItems ? 'none' : 'block';
+  }
+
+  /* ============================================================
+     INPUT HANDLING
+     ============================================================ */
+  const FN_DISPLAY = {
+    sin: 'sin(', cos: 'cos(', tan: 'tan(',
+    asin: 'asin(', acos: 'acos(', atan: 'atan(',
+    ln: 'ln(', log: 'log(', sqrt: 'sqrt(', fact: '!'
+  };
+
+  function appendToExpression(str){
+    if (state.lastWasEquals) {
+      const isOperatorStart = /^[+\-*/^%]/.test(str);
+      if (!isOperatorStart) {
+        state.expression = '';
+      } else {
+        state.expression = state.result;
+      }
+      state.lastWasEquals = false;
+    }
+    state.expression += str;
+    state.result = state.expression || '0';
+  }
+
+  function inputNumber(n){ appendToExpression(n); }
+
+  function inputOperator(op){
+    if (!state.expression && op === '-') {
+      state.expression = '-';
+      state.result = state.expression;
+      state.lastWasEquals = false;
+      return;
+    }
+    if (!state.expression && op !== '(' && op !== ')') return;
+
+    const display = { '/': '÷', '*': '×', '-': '−' }[op] || op;
+    appendToExpression(display);
+  }
+
+  function inputFunction(fn){
+    if (fn === 'fact') {
+      appendToExpression('!');
+      return;
+    }
+    appendToExpression(FN_DISPLAY[fn]);
+  }
+
+  function inputPi(){ appendToExpression('π'); }
+
+  function clearAll(){
+    state.expression = '';
+    state.result = '0';
+    state.lastWasEquals = false;
+  }
+
+  function backspace(){
+    if (state.lastWasEquals) { clearAll(); return; }
+
+    const fnNames = Object.values(FN_DISPLAY).filter(v => v.length > 1);
+    let removed = false;
+    for (const name of fnNames) {
+      if (state.expression.endsWith(name)) {
+        state.expression = state.expression.slice(0, -name.length);
+        removed = true;
+        break;
+      }
+    }
+    if (!removed) state.expression = state.expression.slice(0, -1);
+    state.result = state.expression || '0';
+  }
+
+  function toggleSign(){
+    if (state.lastWasEquals) {
+      const val = parseFloat(state.result.replace(/,/g, ''));
+      state.expression = (-val).toString();
+      state.result = state.expression;
+      state.lastWasEquals = false;
+      return;
+    }
+    const match = state.expression.match(/(\d+(\.\d+)?)$/);
+    if (!match) return;
+
+    const numStr = match[1];
+    const start = match.index;
+    const before = state.expression.slice(0, start);
+
+    if (before.endsWith('(-')) {
+      state.expression = before.slice(0, -2) + numStr;
+    } else if (before.endsWith('-') && !/[+\-*/^(]\s*$/.test(before.slice(0, -1))) {
+      state.expression = before.slice(0, -1) + numStr;
+    } else {
+      state.expression = before + '(-' + numStr + ')';
+    }
+    state.result = state.expression;
+  }
+
+  function performEquals(){
+    if (!state.expression.trim()) return;
+    try {
+      const val = evaluate(state.expression);
+      const formatted = formatNumber(val);
+      const exprForHistory = state.expression;
+      state.result = formatted;
+      addHistory(exprForHistory, formatted);
+      state.expression = formatted;
+      state.lastWasEquals = true;
+    } catch (err) {
+      state.result = 'Error';
+      state.lastWasEquals = true;
+      state.expression = '';
+    }
+  }
+
+  /* ---------- Memory ---------- */
+  function getCurrentValue(){
+    const source = state.lastWasEquals ? state.result : state.expression;
+    try {
+      return evaluate(source || state.result);
+    } catch { return NaN; }
+  }
+
+  function memClear(){ state.memory = 0; state.hasMemory = false; }
+  function memRecall(){
+    if (!state.hasMemory) return;
+    appendToExpression(formatNumber(state.memory).replace(/,/g, ''));
+  }
+  function memAdd(){
+    const v = getCurrentValue();
+    if (isNaN(v)) return;
+    state.memory += v;
+    state.hasMemory = true;
+  }
+  function memSubtract(){
+    const v = getCurrentValue();
+    if (isNaN(v)) return;
+    state.memory -= v;
+    state.hasMemory = true;
+  }
+
+  function toggleDegRad(){ state.isRad = !state.isRad; }
+
+  /* ---------- 2nd function set (inverse trig) ---------- */
+  const TRIG_PAIRS = {
+    sin: { alt: 'asin', label: 'sin', altLabel: 'sin⁻¹' },
+    cos: { alt: 'acos', label: 'cos', altLabel: 'cos⁻¹' },
+    tan: { alt: 'atan', label: 'tan', altLabel: 'tan⁻¹' },
+  };
+
+  function toggleSecondary(){
+    state.secondaryActive = !state.secondaryActive;
+    Object.entries(TRIG_PAIRS).forEach(([base, info]) => {
+      const current = state.secondaryActive ? base : info.alt;
+      const btn = els.keypad.querySelector(`[data-fn="${current}"]`);
+      if (!btn) return;
+      btn.dataset.fn = state.secondaryActive ? info.alt : base;
+      btn.textContent = state.secondaryActive ? info.altLabel : info.label;
+    });
+  }
+
+  /* ============================================================
+     KEY DISPATCH
+     ============================================================ */
+  function handleKey(btn){
+    const num = btn.dataset.num;
+    const op = btn.dataset.op;
+    const fn = btn.dataset.fn;
+    const action = btn.dataset.action;
+
+    let soundType = 'default';
+    let shouldPulse = false;
+
+    if (num !== undefined) {
+      soundType = 'num';
+      inputNumber(num);
+    } else if (op !== undefined) {
+      soundType = 'op';
+      inputOperator(op);
+    } else if (fn !== undefined) {
+      soundType = 'fn';
+      inputFunction(fn);
+    } else if (action !== undefined) {
+      switch (action) {
+        case 'clear':
+          soundType = 'clear';
+          clearAll();
+          break;
+        case 'back':
+          soundType = 'fn';
+          backspace();
+          break;
+        case 'equals':
+          soundType = 'equals';
+          performEquals();
+          shouldPulse = true;
+          break;
+        case 'sign':
+          soundType = 'fn';
+          toggleSign();
+          break;
+        case 'pi':
+          soundType = 'fn';
+          inputPi();
+          break;
+        case 'degrad':
+          soundType = 'fn';
+          toggleDegRad();
+          break;
+        case 'mc':
+          if (btn.getAttribute('aria-disabled') === 'true') return;
+          soundType = 'fn';
+          memClear();
+          break;
+        case 'mr':
+          if (btn.getAttribute('aria-disabled') === 'true') return;
+          soundType = 'fn';
+          memRecall();
+          break;
+        case 'mplus':
+          soundType = 'fn';
+          memAdd();
+          break;
+        case 'mminus':
+          soundType = 'fn';
+          memSubtract();
+          break;
+        case '2nd':
+          soundType = 'fn';
+          toggleSecondary();
+          break;
+        default:
+          break;
+      }
+    }
+
+    Audio_.click(soundType);
+    render({ pulse: shouldPulse });
+  }
+
+  /* ============================================================
+     RIPPLE EFFECT
+     ============================================================ */
+  function spawnRipple(btn, clientX, clientY){
+    if (reducedMotion) return;
+    const rect = btn.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height) * 1.4;
+    const ripple = document.createElement('span');
+    ripple.className = 'ripple';
+    ripple.style.width = ripple.style.height = size + 'px';
+    ripple.style.left = (clientX - rect.left - size / 2) + 'px';
+    ripple.style.top = (clientY - rect.top - size / 2) + 'px';
+    btn.appendChild(ripple);
+    ripple.addEventListener('animationend', () => ripple.remove());
+  }
+
+  function flashPress(btn){
+    btn.classList.add('is-pressed');
+    setTimeout(() => btn.classList.remove('is-pressed'), 120);
+  }
+
+  /* ============================================================
+     EVENT BINDINGS
+     ============================================================ */
+  els.keypad.addEventListener('click', (e) => {
+    const btn = e.target.closest('.key');
+    if (!btn) return;
+    handleKey(btn);
+    flashPress(btn);
+    spawnRipple(btn, e.clientX, e.clientY);
+  });
+
+  els.historyToggle.addEventListener('click', () => {
+    els.calc.classList.toggle('history-open');
+    Audio_.click('fn');
+  });
+
+  els.clearHistory.addEventListener('click', () => {
+    state.history = [];
+    renderHistory();
+    Audio_.click('clear');
+  });
+
+  /* ---------- Keyboard support ---------- */
+  const KEY_MAP = {
+    '0': () => inputNumber('0'), '1': () => inputNumber('1'), '2': () => inputNumber('2'),
+    '3': () => inputNumber('3'), '4': () => inputNumber('4'), '5': () => inputNumber('5'),
+    '6': () => inputNumber('6'), '7': () => inputNumber('7'), '8': () => inputNumber('8'),
+    '9': () => inputNumber('9'), '.': () => inputNumber('.'),
+    '+': () => inputOperator('+'), '-': () => inputOperator('-'),
+    '*': () => inputOperator('*'), '/': () => inputOperator('/'),
+    '^': () => inputOperator('^'), '%': () => inputOperator('%'),
+    '(': () => inputOperator('('), ')': () => inputOperator(')'),
+    'Enter': () => performEquals(), '=': () => performEquals(),
+    'Backspace': () => backspace(),
+    'Escape': () => clearAll(), 'Delete': () => clearAll(),
+  };
+
+  window.addEventListener('keydown', (e) => {
+    const handler = KEY_MAP[e.key];
+    if (!handler) return;
+    e.preventDefault();
+    handler();
+
+    let soundType = 'default';
+    let shouldPulse = false;
+    if (/[0-9.]/.test(e.key)) soundType = 'num';
+    else if (['+','-','*','/','^','%'].includes(e.key)) soundType = 'op';
+    else if (e.key === 'Enter' || e.key === '=') { soundType = 'equals'; shouldPulse = true; }
+    else if (e.key === 'Escape' || e.key === 'Delete') soundType = 'clear';
+    else soundType = 'fn';
+
+    Audio_.click(soundType);
+    render({ pulse: shouldPulse });
+
+    const selectorMap = {
+      '+': '[data-op="+"]', '-': '[data-op="-"]', '*': '[data-op="*"]',
+      '/': '[data-op="/"]', '^': '[data-op="^"]', '%': '[data-op="%"]',
+      'Enter': '[data-action="equals"]', '=': '[data-action="equals"]',
+      'Backspace': '[data-action="back"]',
+      'Escape': '[data-action="clear"]', 'Delete': '[data-action="clear"]',
+    };
+    let sel = selectorMap[e.key];
+    if (!sel && /[0-9.]/.test(e.key)) sel = `[data-num="${e.key}"]`;
+    if (sel) {
+      const btn = els.keypad.querySelector(sel);
+      if (btn) flashPress(btn);
+    }
+  });
+
+  /* ============================================================
+     3D MOUSE-TRACKING TILT (subtle, ~8 degrees)
+     ============================================================ */
+  if (!reducedMotion) {
+    const MAX_TILT = 8;
+    let rafId = null;
+    let targetRX = 0, targetRY = 0;
+    let currentRX = 0, currentRY = 0;
+
+    function tiltLoop(){
+      currentRX += (targetRX - currentRX) * 0.08;
+      currentRY += (targetRY - currentRY) * 0.08;
+
+      els.calc.style.transform = `rotateX(${currentRX.toFixed(2)}deg) rotateY(${currentRY.toFixed(2)}deg)`;
+
+      if (Math.abs(currentRX - targetRX) > 0.01 || Math.abs(currentRY - targetRY) > 0.01) {
+        rafId = requestAnimationFrame(tiltLoop);
+      } else {
+        rafId = null;
+      }
+    }
+
+    function onPointerMove(e){
+      const rect = els.calc.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width;
+      const y = (e.clientY - rect.top) / rect.height;
+
+      targetRY = (x - 0.5) * MAX_TILT * 2;
+      targetRX = -(y - 0.5) * MAX_TILT * 2;
+
+      if (!rafId) rafId = requestAnimationFrame(tiltLoop);
+    }
+
+    function onPointerLeave(){
+      targetRX = 0;
+      targetRY = 0;
+      if (!rafId) rafId = requestAnimationFrame(tiltLoop);
+    }
+
+    const supportsHover = window.matchMedia('(hover: hover)').matches;
+    if (supportsHover) {
+      els.calc.addEventListener('mousemove', onPointerMove);
+      els.calc.addEventListener('mouseleave', onPointerLeave);
+    }
+  }
+
+  /* ============================================================
+     INTERACTIVE PARTICLE BACKGROUND
+     ============================================================ */
+  (function initBackground(){
+    const canvas = document.getElementById('bg-canvas');
+    const ctx = canvas.getContext('2d');
+
+    function resize(){
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    const COLORS = ['157,124,255', '94,224,214'];
+    const COUNT = reducedMotion ? 0 : 38;
+
+    const particles = [];
+    for (let i = 0; i < COUNT; i++) {
+      particles.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: 1 + Math.random() * 2.2,
+        vx: (Math.random() - 0.5) * 0.25,
+        vy: (Math.random() - 0.5) * 0.25,
+        c: COLORS[i % 2],
+        a: 0.15 + Math.random() * 0.35,
+      });
+    }
+
+    let mx = canvas.width / 2;
+    let my = canvas.height / 2;
+    let hasPointer = false;
+
+    window.addEventListener('mousemove', (e) => {
+      mx = e.clientX;
+      my = e.clientY;
+      hasPointer = true;
+    });
+
+    function drawStatic(){
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles.forEach(p => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${p.c}, ${p.a})`;
+        ctx.fill();
+      });
+    }
+
+    function drawFrame(){
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+
+        if (p.x < -10) p.x = canvas.width + 10;
+        if (p.x > canvas.width + 10) p.x = -10;
+        if (p.y < -10) p.y = canvas.height + 10;
+        if (p.y > canvas.height + 10) p.y = -10;
+
+        let radius = p.r;
+        let alpha = p.a;
+
+        if (hasPointer) {
+          const dx = mx - p.x;
+          const dy = my - p.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          const pull = Math.max(0, 1 - dist / 220);
+          radius = p.r + pull * 2.2;
+          alpha = Math.min(1, p.a + pull * 0.5);
+        }
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${p.c}, ${alpha})`;
+        ctx.fill();
+      });
+
+      if (hasPointer) {
+        const grad = ctx.createRadialGradient(mx, my, 0, mx, my, 260);
+        grad.addColorStop(0, 'rgba(157,124,255,0.10)');
+        grad.addColorStop(1, 'rgba(157,124,255,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      requestAnimationFrame(drawFrame);
+    }
+
+    if (reducedMotion) {
+      drawStatic();
+    } else {
+      requestAnimationFrame(drawFrame);
+    }
+  })();
+
+  /* ============================================================
+     INIT
+     ============================================================ */
+  renderHistory();
+  render();
+
+})();
+</script>
+</body>
+</html>
